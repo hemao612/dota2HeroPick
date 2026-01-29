@@ -1,166 +1,104 @@
-# Dota 2 Hero Pool Analyzer
+# Dota 2 Hero Pick Recommendation System
 
-A Next.js web application that fetches and analyzes Dota 2 hero pool data for 5 players using the OpenDota API.
+基于 OpenDota API 和 LLM 的 Dota 2 英雄选人推荐系统。
 
-## Features
+## 功能
 
-- Fetch hero statistics for up to 5 players simultaneously
-- Display hero pools with detailed statistics (games played, wins, win rate)
-- Filter heroes based on criteria:
-  - Minimum 5 games played
-  - Played within the last 6 months
-- Modern, responsive UI with Tailwind CSS
-- Real-time data from OpenDota API
+1. **查询最新版本英雄数据**：从 OpenDota 获取各英雄胜率、选取率、配合与克制关系
+2. **查询玩家英雄历史**：输入 5 个玩家的 Dota 2 账号 ID（如 126326662），获取他们的英雄池数据
+3. **数据整合分析**：将版本数据和玩家数据合并，交给 LLM 分析
+4. **推荐选人**：可先确定 1～5 个位置的英雄，再推荐其余位置（如只确定 1 号位则推荐 2～5 号位；确定 1、2 号位则推荐 3～5 号位）
 
-## Tech Stack
-
-- **Framework**: Next.js 14 with App Router
-- **Language**: TypeScript (strict mode)
-- **Styling**: Tailwind CSS
-- **API**: OpenDota API (no key required)
-- **HTTP Client**: Axios with retry logic
-- **Validation**: Zod
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18.x or higher
-- npm or yarn
-
-### Installation
-
-1. Clone the repository:
-```bash
-cd dota2HeroPick
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Create environment file:
-```bash
-cp .env.example .env.local
-```
-
-The `.env.local` file should contain:
-```
-OPENDOTA_API_URL=https://api.opendota.com/api
-```
-
-### Running the Development Server
+## 安装
 
 ```bash
-npm run dev
+# 激活 venv
+.\venv\Scripts\Activate.ps1
+
+# 安装依赖
+pip install -r requirements.txt
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+## 使用
 
-### Building for Production
+### 方式一：JSON 文件（推荐，可任意指定已选位置）
+
+只定 1 号位和 3 号位、推荐 2/4/5 号位等任意组合都支持。
 
 ```bash
-npm run build
-npm start
+python main.py input.json
+# 或
+python main.py --input draft.json
 ```
 
-## Usage
+**JSON 格式**（见 `input.example.json`）：
 
-1. Enter 5 SteamID64 values (17 digits starting with 7656119)
-2. Click "Analyze Hero Pools" to fetch data
-3. View each player's hero statistics and win rates
-
-### Example Steam IDs
-
-Try these professional player Steam IDs:
-- 76561198047011640 (Miracle-)
-- 76561198131932277 (Arteezy)
-- 76561198091935823 (s4)
-- 76561198033560957 (Dendi)
-- 76561198053867390 (Puppey)
-
-## Project Structure
-
-```
-├── app/
-│   ├── api/
-│   │   └── hero-pools/        # API endpoints
-│   ├── components/            # React components
-│   ├── page.tsx               # Main page
-│   ├── layout.tsx             # Root layout
-│   └── globals.css            # Global styles
-├── lib/
-│   ├── types/                 # TypeScript types
-│   ├── services/              # API services
-│   ├── utils/                 # Utility functions
-│   └── core/                  # Business logic
-└── public/                    # Static assets
-```
-
-## API Endpoints
-
-### POST /api/hero-pools
-
-Fetches hero pools for 5 players.
-
-**Request Body:**
 ```json
 {
-  "steamIds": [
-    "76561198047011640",
-    "76561198131932277",
-    "76561198091935823",
-    "76561198033560957",
-    "76561198053867390"
-  ]
+  "locked_picks": {
+    "1": "飞机",
+    "3": "玛尔斯"
+  },
+  "player_ids": [126326662, 23456789, 34567890, 45678901, 56789012]
 }
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "success": true,
-      "steamId": "76561198047011640",
-      "data": {
-        "playerId": 86745912,
-        "steamId64": "76561198047011640",
-        "heroes": [...],
-        "totalGames": 8234,
-        "lastUpdated": "2025-01-26T..."
-      }
-    }
-  ]
-}
+- `locked_picks`：已选位置 → 英雄名（键为字符串 "1"～"5"），可只写部分位置，如只写 `"1"` 和 `"3"` 表示只定 1 号位和 3 号位，推荐 2、4、5 号位。
+- `player_ids`：5 个玩家的 Dota 2 ID，顺序对应位置 1～5。
+
+### 方式二：命令行（按位置 1→2→3→4→5 顺序写已选）
+
+```bash
+python main.py [已选英雄1] [已选英雄2] ... [已选英雄5] <玩家1ID> <玩家2ID> <玩家3ID> <玩家4ID> <玩家5ID>
 ```
 
-## Limitations
+- **前 1～5 个参数**：已选英雄，按位置 1→2→3→4→5 顺序（写几个就锁定几个位置）
+- **后 5 个参数**：5 个玩家的 Dota 2 ID（固定 5 个数字）
 
-- OpenDota API rate limit: 60 requests per minute
-- Private profiles return empty hero data
-- Recent games filter is hardcoded to 6 months
-- Only supports SteamID64 format input
+### 示例
 
-## Future Enhancements
+```bash
+# JSON：只定 1 号位和 3 号位，推荐 2、4、5 号位
+python main.py input.example.json
 
-- **Phase 2**: Hero selection algorithm
-  - Analyze 5 hero pools together
-  - Recommend best team composition
-  - Consider win rates, roles, synergies, and counters
-- Support more Steam ID formats
-- Configurable filters (time window, min games)
-- Hero images/icons
-- Dark mode toggle
-- Export results
+# 命令行：只确定 1 号位，推荐 2～5 号位
+python main.py 飞机 126326662 23456789 34567890 45678901 56789012
 
-## License
+# 命令行：确定 1、2 号位，推荐 3～5 号位
+python main.py 飞机 帕克 126326662 23456789 34567890 45678901 56789012
 
-MIT
+# verbose 模式
+python main.py input.json -v
+```
 
-## Acknowledgments
+### 英雄名支持
 
-- Data provided by [OpenDota API](https://www.opendota.com/)
-- Built with [Next.js](https://nextjs.org/)
+- 中文：飞机、剑圣、敌法、火女、冰女、屠夫、卡尔 等
+- 英文：Gyrocopter、Juggernaut、Anti-Mage 等
+- 英雄 ID：72（飞机）
+
+### Dota 2 账号 ID
+
+使用游戏内或资料页显示的 **Dota 2 ID**（数字，如 `126326662`），不是 Steam 64 位 ID。可在 [OpenDota](https://www.opendota.com/) 搜索玩家名，进入个人页后 URL 中的数字即为 Dota 2 ID。
+
+## 配置
+
+通过环境变量覆盖 LLM 配置（可选）：
+
+- `LLM_BASE_URL` - API 地址
+- `LLM_API_KEY` - API Key
+- `LLM_MODEL` - 模型名称
+- `LLM_TEMPERATURE` - 温度
+
+## 项目结构
+
+```
+Dota2HeroPick/
+├── main.py          # 入口
+├── opendota.py      # OpenDota API 客户端
+├── data_service.py  # 数据获取与整合
+├── analyzer.py      # LLM 分析
+├── hero_names.py    # 英雄名映射（含中文）
+├── config.py        # 配置
+└── requirements.txt
+```
